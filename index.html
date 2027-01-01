@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#f3f6fc">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CE0Ra6I7T2+TK2wjM/H1j9w9FCRKx3SkmjSR0U3LNFc=' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src https:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jduSbhBW+gYmqRh0l2U0ZewwNKCz9iF1sThAZ9DkneM=' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src https:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>轻声 · 局域网麦克风</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -43,6 +43,8 @@ p{margin:0 auto 26px;max-width:355px;color:var(--muted);line-height:1.7;font-siz
 .state{margin:11px 3px 0;font-size:14px;color:#465979}.state button{font-weight:500}
 footer{font-size:13px;color:var(--muted);justify-content:center;min-height:33px}footer button{font-size:14px;color:#536685;font-weight:500}footer:has(button:not([hidden])){justify-content:space-between}
 @media(max-height:670px){main{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}header{margin-bottom:8px}.meta{margin:0 0 6px}#controls{padding:6px 0 0}#bars{height:28px;margin-bottom:5px}.state{margin-top:2px}#disc{width:90px;height:90px;margin-bottom:20px}#intro{padding:0}}
+#modes{display:flex;gap:3px;padding:4px;background:#e3eaf7;border-radius:16px;margin-bottom:12px}#modes button{flex:1;border-radius:12px;color:#526382;white-space:nowrap;font-size:15px;padding:10px 1px}#modes button[aria-pressed=true]{color:#194bd0;box-shadow:0 1px 5px #17356315;background:white}#modeAction{background:#2456ed;color:white;width:100%;height:100px;border-radius:26px;font-size:21px;user-select:none}#modeAction.live{background:#08796b}#modeAction.test{background:#dfe9ff;color:#1745c7;font-size:19px}#tip{font-size:15px}#modeAction:disabled{opacity:1}#controls.auto #bars i{background:#168476}#controls.testing #bars i{background:#2456ed}
+@media(max-height:700px){#modes{margin:0 0 5px}#modes button{font-size:14px;padding:8px 0}#modeAction{height:75px}#tip{font-size:14px}#empty{font-size:14px}#hold{height:82px}#controls{padding-top:5px}}
 </style>
 </head>
 <body>
@@ -56,12 +58,13 @@ footer{font-size:13px;color:var(--muted);justify-content:center;min-height:33px}
 <button id="action" hidden></button>
 </section>
 <section id="workspace" hidden>
+<div id="modes" role="group" aria-label="收音模式"><button data-mode="hold" aria-pressed="true">按住说话</button><button data-mode="auto">持续监听</button><button data-mode="test">四组对照</button></div>
 <div class="meta"><h2>识别记录</h2><button id="clear">清空</button></div>
 <div id="feed" role="log" aria-live="polite"><div id="empty"><svg width="52" height="38" viewBox="0 0 52 38" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4"><path d="M3 17v4m8-9v14m8-19v24m8-28v32m8-26v20m8-16v12m7-7v3"/></svg>说一句话，文字会出现在这里</div></div>
 <div id="controls">
 <div id="tip" role="status">松开发送，上滑取消</div><div id="bars" aria-hidden="true"></div>
 <button id="hold"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 14a10 10 0 0 0 20 0M16 24v5m-4 0h8"/></svg><span id="label">按住说话</span></button>
-<div class="state"><span id="mic">麦克风已开启</span><button id="off">关闭麦克风</button></div>
+<button id="modeAction" hidden></button><div class="state"><span id="mic">麦克风已开启</span><button id="off">关闭麦克风</button></div>
 </div>
 </section>
 <footer><span>电脑本地识别 · 不保存音频</span><button id="leave" hidden>断开连接</button></footer>
@@ -83,7 +86,7 @@ function intro(h,p,label='',fn=null,code=''){
 }
 function message(t){
  clearTimeout(tipTimer);say('tip',t);
- tipTimer=setTimeout(()=>{if(!hand)say('tip','松开发送，上滑取消')},2200);
+ tipTimer=setTimeout(()=>{if(!hand&&mode==="hold")say('tip','松开发送，上滑取消')},2200);
 }
 function refresh(){
  $('empty').hidden=feed.children.length>1;
@@ -130,16 +133,85 @@ function send(pcm){
  pending.set(id,{row,timer});refresh();feed.scrollTop=feed.scrollHeight;
  write(buf).catch(()=>{if(session===epoch)terminate('发送失败。请检查电脑接收端并重新扫码。')});
 }
+
+let mode='hold',listening=false,pairId=0,testTimeout,proto=0;
+const action=$('modeAction');
+function control(tag,id,data){
+ if(!streamWriter||!connected)return;
+ const a=new Uint8Array((id?8:4)+(data?data.length:0));
+ a.set(utf8.encode(tag));if(id)new DataView(a.buffer).setUint32(4,id);
+ if(data)a.set(data,id?8:4);
+ const t=session;
+ write(a).catch(()=>{if(t===session)terminate('音频连接中断，请重新扫码。')});
+}
+function extra(label,text){
+ const row=document.createElement('div');row.className='row';row.innerHTML='<b></b><span></span>';
+ row.firstChild.textContent=label;row.lastChild.textContent=text||'没有听清';
+ feed.append(row);if(feed.children.length>31){const old=feed.querySelector('.row:not(.wait)');if(old)old.remove()}
+ refresh();feed.scrollTop=feed.scrollHeight;
+}
+function modeUI(){
+ for(const b of $('modes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+ $('modes').hidden=proto!==3;
+ hold.hidden=mode!=='hold';action.hidden=mode==='hold';action.disabled=mode==='test';
+ action.className=mode==='test'?'test':listening?'live':'';
+ $('controls').className=mode==='test'?'testing':listening?'auto':'';
+ if(mode==='hold'){
+  say('tip','松开发送，上滑取消');say('mic','麦克风已开启');
+ }else if(mode==='auto'){
+  say('tip',listening?'声音正实时传到电脑，停顿后出字':'开始后，周围声音会实时传到电脑');
+  action.textContent=listening?'停止持续监听':'开始持续监听';say('mic',listening?'持续监听中':'已暂停');
+ }else{
+  say('tip',pairId?'两端同步录音中':'在电脑选择「四组对照」并启用');
+  action.textContent=pairId?'请说话，松开电脑按键结束':'等电脑按键启动';say('mic','手机对照模式');
+ }
+ bars.forEach(b=>b.style.height='5px');
+}
+function changeMode(next){
+ if(!mic||hand||flushes||pairId)return;
+ clearTimeout(tipTimer);clearTimeout(idleTimer);
+ mic.port.postMessage('discard');mode=next;listening=false;pairId=0;
+ if(proto===3)control(next==='test'?'TEST':next==='hold'?'HOLD':'HALT');
+ modeUI();if(mode!=='test')tick();
+}
+$('modes').onclick=e=>{const next=e.target.dataset.mode;if(next&&next!==mode)changeMode(next)};
+action.onclick=()=>{
+ if(!mic||mode!=='auto')return;
+ clearTimeout(idleTimer);
+ listening=!listening;
+ if(listening){control('AUTO');mic.port.postMessage('auto')}
+ else{mic.port.postMessage('discard');control('HALT');tick()}
+ modeUI();
+};
+function abortCompare(notify){
+ clearTimeout(testTimeout);
+ if(mic&&pairId)mic.port.postMessage('discard');
+ if(notify&&pairId)control('SKIP',pairId);
+ pairId=0;
+ if(mic&&mode==='test')modeUI();
+}
 function onMessage(m){
  if(m.type==='verify'&&/^\d{6}$/.test(m.code)){
   clearTimeout(handshake);dropPermission();qrData=null;say('status','等待确认');
   intro('请在电脑上确认','核对两端数字，一致后在电脑上点“确认连接”。\n请在 60 秒内完成。','',null,m.code);
  }else if(m.type==='ready'&&!qrData){
-  connected=true;seq=0;say('status','电脑已连接');$('status').className='on';
-  promptMic();
- }else if(connected&&pending.has(m.id)){
+  connected=true;proto=m.protocol||2;seq=0;say('status','电脑已连接');$('status').className='on';promptMic();
+ }else if(connected&&['failed','text'].includes(m.type)&&pending.has(m.id)){
   const text=m.type==='text'?m.text:'';
   finish(m.id,text||(m.type==='failed'?'电脑识别失败，请重说':'没有听清，请重说'),!text);
+ }else if(m.type==='segment'&&mic&&mode==='auto'&&listening){
+  extra('自动',m.text);
+ }else if(m.type==='begin'){
+  if(!mic||mode!=='test'||pairId||document.hidden||mic.ctx.state!=='running'){control('SKIP',m.id);return}
+  pairId=m.id;modeUI();mic.port.postMessage({kind:'compare',id:m.id});
+  testTimeout=setTimeout(()=>abortCompare(true),12000);
+ }else if(m.type==='finish'&&pairId===m.id&&mic){
+  clearTimeout(testTimeout);mic.port.postMessage('send');
+  action.textContent='正在做四组识别';say('tip','结果将显示在电脑上');
+  testTimeout=setTimeout(()=>abortCompare(true),45000);
+ }else if(m.type==='cancel'&&pairId===m.id){abortCompare(false);say('tip','本次对照已取消')}
+ else if(m.type==='compared'&&pairId===m.id){
+  abortCompare(false);extra('手动',m.text);extra('自动',(m.parts||[]).join(' / ')||'没有检出语音');say('tip','电脑已显示四组结果，可再按一次');
  }
 }
 
@@ -203,7 +275,7 @@ async function retryWithPermission(){
   const s=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
   if(id!==session||document.hidden){s.getTracks().forEach(t=>t.stop());if(id===session)terminate('请回到前台重试。',true);return}
   s.getTracks().forEach(t=>t.enabled=false);permissionStream=s;
-  connect(true);
+  connect();
  }catch{if(session===id)terminate('请在浏览器的网站设置中允许麦克风，再重新连接。',true)}
 }
 async function startRTC(q,epoch,end,mark){
@@ -232,13 +304,12 @@ async function startRTC(q,epoch,end,mark){
  if(session===epoch)await pc.setRemoteDescription(answer);
 }
 const connectError='请检查手机与电脑是否在同一局域网、是否允许本地网络访问。二维码已刷新时请重新扫码。';
-async function connect(preferRTC=false){
+async function connect(){
  if(!qrData||active)return;
  if(!window.isSecureContext){intro('需要安全网页','请用系统相机重新扫码，在 Safari 打开 HTTPS 链接。');return}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){intro('无法使用麦克风','请用系统浏览器打开，并检查网站的麦克风权限。');return}
  if(!AudioEngine){intro('浏览器缺少音频采集功能','请在系统浏览器中打开扫码链接。');return}
- const rtc=!!preferRTC||typeof window.WebTransport!=='function';
- if(rtc&&!canDirect()){
+ if(!canDirect()){
   dropPermission();
   if(!qrData.port)intro('请更新电脑端二维码','这个码来自旧接收端，请打开新版接收端再扫码。');
   else intro('浏览器缺少连接功能','请在系统浏览器打开扫码链接，并允许 WebRTC 和本地网络访问。');
@@ -250,17 +321,12 @@ async function connect(preferRTC=false){
  intro('正在连接电脑','如果系统询问，请允许访问本地网络。');
  const end=()=>{
   if(epoch!==session)return;
-  if(!rtc&&!sent&&canDirect()){
-   const old=active;active=null;streamWriter=null;session++;clearTimeout(handshake);
-   if(old)try{old.close()}catch{}
-   connect(true);return;
-  }
-  const allow=rtc&&!sent&&canDirect()&&!permissionStream;
+  const allow=!sent&&canDirect()&&!permissionStream;
   terminate(qrData?connectError:'请回到电脑端，扫描新的二维码。',!!qrData);
   if(allow)intro('还没连上电脑','二维码换过或已用过时，请重新扫码。部分浏览器还需要先允许麦克风。配对前不会发送语音。','允许麦克风并重试',retryWithPermission);
  };
- handshake=setTimeout(end,rtc?14000:8000);
- if(rtc&&!permissionStream)setTimeout(()=>{
+ handshake=setTimeout(end,14000);
+ if(!permissionStream)setTimeout(()=>{
   if(epoch!==session||sent||!qrData||!active)return;
   intro('仍在连接电脑','部分浏览器需要先允许麦克风，才能连接局域网内的电脑。你可以继续等待，或允许后重试。配对前不会发送语音。','允许麦克风并重试',()=>{
    if(epoch!==session||sent||!qrData)return;
@@ -268,37 +334,23 @@ async function connect(preferRTC=false){
   });
  },3600);
  try{
-  if(rtc){await startRTC(q,epoch,end,()=>{sent=true});return}
-  const t=active=new WebTransport('https://'+q.target+'/voice',{serverCertificateHashes:[{algorithm:'sha-256',value:q.hash}]});
-  t.closed.then(end,end);
-  await t.ready;if(epoch!==session)return;
-  const duplex=await t.createBidirectionalStream();if(epoch!==session)return;
-  streamWriter=duplex.writable.getWriter();sent=true;
-  await write(utf8.encode(q.token));
-  const reader=duplex.readable.getReader(),decoder=new TextDecoder();
-  let data='';
-  while(epoch===session){
-   const part=await reader.read();if(epoch!==session)return;if(part.done)break;
-   data+=decoder.decode(part.value,{stream:true});if(data.length>64000)throw Error();
-   let cut;
-   while((cut=data.indexOf('\n'))>=0){onMessage(JSON.parse(data.slice(0,cut)));data=data.slice(cut+1)}
-  }
-  end();
+  await startRTC(q,epoch,end,()=>{sent=true});
  }catch{end()}
 }
 
 function oldRecorder(ctx){
  const node=ctx.createScriptProcessor(1024,1,1);
- let buffer=null,size=0,skip=false;
+ let live=false,id=0,buffer=null,size=0,skip=false;
  const port={
   onmessage:null,
   postMessage(action){
-   if(action==='start'){
-    buffer=new Float32Array(Math.ceil(ctx.sampleRate*10.1));size=0;skip=true;
+   if(action==='start'||action==='auto'||action.kind==='compare'){
+    live=action==='auto';id=action.id||0;
+    buffer=new Float32Array(live?8192:Math.ceil(ctx.sampleRate*10.1));size=0;skip=true;
    }else if(buffer){
     const data=action==='send'?buffer.slice(0,size):null;
-    buffer=null;
-    if(data)Promise.resolve().then(()=>{if(port.onmessage)port.onmessage({data:{data}})});
+    const sentId=id;buffer=null;
+    if(data)Promise.resolve().then(()=>{if(port.onmessage)port.onmessage({data:{data,id:sentId}})});
    }
   },
   close(){port.onmessage=null;buffer=null;node.onaudioprocess=null}
@@ -307,18 +359,20 @@ function oldRecorder(ctx){
   e.outputBuffer.getChannelData(0).fill(0);
   if(!buffer||!port.onmessage)return;
   if(skip){skip=false;return}
+  if(id&&size===0)port.onmessage({data:{started:id}});
   const input=e.inputBuffer.getChannelData(0);
   const n=Math.min(input.length,buffer.length-size);let level=0;
   for(let i=0;i<n;i++)level=Math.max(level,Math.abs(input[i]));
   buffer.set(input.subarray(0,n),size);size+=n;port.onmessage({data:{level}});
+  if(live&&size===8192){port.onmessage({data:{chunk:buffer}});buffer=new Float32Array(8192);size=0}
  };
  return {node,port};
 }
-const processor="\nclass HoldRecorder extends AudioWorkletProcessor {\n constructor(){\n  super();this.run=false;\n  this.port.onmessage=e=>{\n   if(e.data==='start'){\n    this.buf=new Float32Array(Math.ceil(sampleRate*10.1));this.size=0;this.run=true;\n    this.level=0;this.frames=0;\n   }else if(this.run){\n    this.run=false;\n    if(e.data==='send'){\n     const data=this.buf.slice(0,this.size);\n     this.port.postMessage({data},[data.buffer]);\n    }\n    this.buf=null;\n   }\n  };\n }\n process(inputs){\n  const channel=inputs[0]?.[0];\n  if(channel&&this.run){\n   const n=Math.min(this.buf.length-this.size,channel.length);\n   this.buf.set(channel.subarray(0,n),this.size);this.size+=n;\n   for(let i=0;i<n;i++)this.level=Math.max(this.level,Math.abs(channel[i]));\n   this.frames+=n;\n   if(this.frames>=sampleRate/25){\n    this.port.postMessage({level:this.level});this.frames=0;this.level=0;\n   }\n  }\n  return true;\n }\n}\nregisterProcessor('hold-recorder',HoldRecorder);\n";
+const processor="\nclass HoldRecorder extends AudioWorkletProcessor {\n constructor(){\n  super();this.run=false;\n  this.port.onmessage=e=>{\n   const a=e.data;\n   if(a==='start'||a==='auto'||a.kind==='compare'){\n    this.live=a==='auto';this.id=a.id||0;\n    this.buf=new Float32Array(this.live?8192:Math.ceil(sampleRate*10.1));\n    this.size=0;this.run=true;this.level=0;this.frames=0;\n   }else if(this.run){\n    this.run=false;\n    if(a==='send'){\n     const data=this.buf.slice(0,this.size);\n     this.port.postMessage({data,id:this.id},[data.buffer]);\n    }\n    this.buf=null;\n   }\n  };\n }\n process(inputs){\n  const channel=inputs[0]&&inputs[0][0];\n  if(channel&&this.run){\n   if(this.id&&this.size===0)this.port.postMessage({started:this.id});\n   const n=Math.min(this.buf.length-this.size,channel.length);\n   this.buf.set(channel.subarray(0,n),this.size);this.size+=n;\n   if(this.live&&this.size===this.buf.length){\n    const chunk=this.buf;this.buf=new Float32Array(8192);this.size=0;\n    this.port.postMessage({chunk},[chunk.buffer]);\n   }\n   for(let i=0;i<n;i++)this.level=Math.max(this.level,Math.abs(channel[i]));\n   this.frames+=n;\n   if(this.frames>=sampleRate/25){\n    this.port.postMessage({level:this.level});this.frames=0;this.level=0;\n   }\n  }\n  return true;\n }\n}\nregisterProcessor('hold-recorder',HoldRecorder);\n";
 
-function convert(input,rate){
+function convert(input,rate,keep=false){
  const scale=rate/16000,n=Math.floor(input.length/scale);
- if(n<4000||n>160000)return null;
+ if((!keep&&n<4000)||n>160000)return null;
  const b=new Uint8Array(2*n),dv=new DataView(b.buffer);
  let peak=0;
  for(let i=0;i<n;i++){
@@ -330,9 +384,9 @@ function convert(input,rate){
   dv.setInt16(i*2,Math.round(sample*(sample<0?32768:32767)),true);
  }
  input.fill(0);
- return peak<0.002?null:b;
+ return !keep&&peak<0.002?null:b;
 }
-function promptMic(info='开启后可连续发令。只在按住时录音，松手才发送。上滑取消的语音不会发给电脑。'){
+function promptMic(info='默认按住说话，松开发送，上滑取消。开启后可选择持续监听，或和电脑一起做四组对照。'){
  intro('启用手机麦克风',info,'启用麦克风',arm);
 }
 function tick(){
@@ -348,6 +402,9 @@ function dispose(m){
 function closeMic(){
  armEpoch++;clearTimeout(idleTimer);clearTimeout(tipTimer);
  const old=mic;
+ if(pairId)abortCompare(true);
+ if(old&&proto===3)control('HALT');
+ mode='hold';listening=false;
  if(hand)release(false);
  mic=null;flushes=0;dispose(old);refresh();
 }
@@ -379,12 +436,19 @@ async function arm(){
   m.source=m.ctx.createMediaStreamSource(m.stream);
   m.port.onmessage=event=>{
    if(m!==mic)return;
+   const ev=event.data;
+   if(ev.started){if(ev.started===pairId)control('ACK!',pairId);return}
+   if(ev.chunk){if(listening&&mode==='auto')control('PCM!',0,convert(ev.chunk,m.ctx.sampleRate,true));return}
+   if(ev.data&&ev.id){
+    if(ev.id===pairId){const b=convert(ev.data,m.ctx.sampleRate,true);if(b&&b.length>=8000)control('DONE',ev.id,b);else abortCompare(true)}
+    return;
+   }
    if(event.data.data){
     flushes=Math.max(0,flushes-1);
     const pcm=convert(event.data.data,m.ctx.sampleRate);
     if(pcm)send(pcm);else message('声音太轻或时长不合适，请重说');
     refresh();
-   }else if(hand&&!hand.cancel){
+   }else if((hand&&!hand.cancel)||listening||pairId){
     const amp=Math.min(1,Math.sqrt(event.data.level)*1.7);
     for(let k=0;k<bars.length-1;k++)bars[k].style.height=bars[k+1].style.height||'5px';
     bars[bars.length-1].style.height=(5+amp*24)+'px';
@@ -398,7 +462,7 @@ async function arm(){
   track.onended=track.onmute=lost;
   if(track.readyState!=='live'||m.ctx.state!=='running')throw Error();
   mic=m;$('intro').hidden=true;$('workspace').hidden=false;
-  say('tip','松开发送，上滑取消');refresh();tick();feed.scrollTop=feed.scrollHeight;
+  changeMode('hold');refresh();feed.scrollTop=feed.scrollHeight;
  }catch(err){
   dispose(m);
   if(epoch===armEpoch)promptMic(err.name==='NotAllowedError'?'请在 Safari 的网站设置中允许麦克风，再试一次。':'麦克风启动失败，请检查占用情况，使用新版 Safari 重试。');
@@ -426,7 +490,7 @@ function release(ok){
 }
 const usePointer=!!(window.PointerEvent&&hold.setPointerCapture&&hold.hasPointerCapture);
 function begin(e){
- if(!e.isPrimary||e.button!==0||hand||!mic||hold.disabled)return;
+ if(mode!=='hold'||!e.isPrimary||e.button!==0||hand||!mic||hold.disabled)return;
  e.preventDefault();
  if(mic.ctx.state!=='running'){pauseMic('麦克风已暂停，请重新开启。');return}
  if(usePointer)try{hold.setPointerCapture(e.pointerId)}catch{return}
