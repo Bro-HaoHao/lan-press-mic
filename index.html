@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#f3f6fc">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-d6uNN2BV1jk14QXPSoHK+spSKJPmqCrTrFpRzx7YSOk=' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src https:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kyyegfuD/8ha2HEzlod9pQ6CNmhp64K7+BZ6oZqhFDY=' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src https:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>轻声 · 局域网麦克风</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -45,11 +45,26 @@ footer{font-size:13px;color:var(--muted);justify-content:center;min-height:33px}
 @media(max-height:670px){main{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}header{margin-bottom:8px}.meta{margin:0 0 6px}#controls{padding:6px 0 0}#bars{height:28px;margin-bottom:5px}.state{margin-top:2px}#disc{width:90px;height:90px;margin-bottom:20px}#intro{padding:0}}
 #modes{display:flex;gap:3px;padding:4px;background:#e3eaf7;border-radius:16px;margin-bottom:12px}#modes button{flex:1;border-radius:12px;color:#526382;white-space:nowrap;font-size:15px;padding:10px 1px}#modes button[aria-pressed=true]{color:#194bd0;box-shadow:0 1px 5px #17356315;background:white}#modeAction{background:#2456ed;color:white;width:100%;height:100px;border-radius:26px;font-size:21px;user-select:none}#modeAction.live{background:#08796b}#modeAction.test{background:#dfe9ff;color:#1745c7;font-size:19px}#tip{font-size:15px}#modeAction:disabled{opacity:1}#controls.auto #bars i{background:#168476}#controls.testing #bars i{background:#2456ed}
 @media(max-height:700px){#modes{margin:0 0 5px}#modes button{font-size:14px;padding:8px 0}#modeAction{height:75px}#tip{font-size:14px}#empty{font-size:14px}#hold{height:82px}#controls{padding-top:5px}}
+#awake{flex:none;display:flex;align-items:center;gap:10px;background:#e6edfb;padding:5px 10px 5px 12px;border-radius:15px;margin:-7px 0 14px;color:#3c5683}
+#awake svg{flex:none;width:21px;height:21px}#wakeState{flex:1;min-width:0}#wakeTitle,#wakeDetail{display:block;line-height:1.45}#wakeTitle{font-size:14px;font-weight:650}#wakeDetail{font-size:12px;opacity:.92}
+#awake[data-kind=on]{color:#086657;background:#ddf4eb}#awake[data-kind=warn]{color:#86440c;background:#ffedd4}
+#wakeButton{min-height:42px;min-width:46px;padding:4px;color:inherit;font-size:14px;white-space:nowrap}
+@media(max-height:700px),(max-width:355px){
+ #awake{gap:7px;margin:0 0 7px;padding:3px 6px 3px 9px;border-radius:12px}
+ #awake svg{width:18px;height:18px}#wakeTitle{font-size:13px}#wakeDetail{font-size:11px}#wakeButton{min-height:38px;font-size:13px}
+ #intro{padding:5px 0}#disc{width:76px;height:76px;box-shadow:none;margin-bottom:12px}#disc svg{width:44px;height:44px}#summary{font-size:15px;line-height:1.5;margin-bottom:16px}
+}
+@media(max-height:560px){#bars{height:14px;margin:2px auto}#tip{margin:0}#controls{padding:0}#modeAction,#hold{height:68px}#feed{min-height:68px}#empty svg{display:none}#empty{min-height:55px}}
 </style>
 </head>
 <body>
 <main>
 <header><div class="brand"><svg width="37" height="37" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M4 12v5m5-10v14m5-18v22m5-17v12m5-9v6"/></svg>轻声</div><span id="status">未连接</span></header>
+<aside id="awake" hidden aria-label="屏幕常亮">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="4.3"/><path d="M12 1.6v2.5M12 19.9v2.5M1.6 12h2.5M19.9 12h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+<div id="wakeState" role="status" aria-live="polite" aria-atomic="true"><span id="wakeTitle"></span><span id="wakeDetail"></span></div>
+<button id="wakeButton" type="button" hidden></button>
+</aside>
 <section id="intro" aria-live="polite">
 <div id="disc"><svg viewBox="0 0 64 64" height="60" width="60" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.5"><rect x="6" y="10" width="52" height="36" rx="6"/><path d="M32 47v7m-11 0h22M18 26v5m7-10v14m7-19v24m7-18v12m7-9v6"/></svg></div>
 <h1 id="heading">用相机扫描电脑上的二维码</h1>
@@ -79,6 +94,67 @@ let active=null, connected=false,seq=0,handshake=null,session=0,qrData=null,stre
 let mic=null,armEpoch=0,hand=null,idleTimer,tipTimer,flushes=0;
 for(let i=0;i<29;i++)$('bars').append(document.createElement('i'));
 const bars=Array.from($('bars').children);
+// Screen state is independent of microphone permission and capture.
+let keepLit=true,wakeRef=null,wakeEpoch=0,wakeBusy=false;
+function showAwake(kind,title,detail,button){
+ const panel=$('awake'),b=$('wakeButton');
+ panel.hidden=!connected||document.visibilityState!=='visible';
+ panel.dataset.kind=kind;
+ say('wakeTitle',title);say('wakeDetail',detail);
+ b.hidden=!button;b.textContent=button||'';
+ b.setAttribute('aria-label',button==='重试'?'重新申请屏幕常亮':(button||'')+'屏幕常亮');
+}
+async function giveBack(ref){
+ if(!ref||ref.released)return;
+ try{await ref.release()}catch{}
+}
+function clearAwake(){
+ wakeEpoch++;wakeBusy=false;
+ const ref=wakeRef;wakeRef=null;
+ $('awake').hidden=true;
+ void giveBack(ref);
+}
+function warnAwake(){
+ showAwake('warn','屏幕常亮未生效','可能自动锁屏，可检查低电量模式','重试');
+}
+async function requestAwake(){
+ if(!connected||document.visibilityState!=='visible')return;
+ if(!keepLit){showAwake('off','屏幕常亮已关闭','将按系统设置自动锁屏','开启');return}
+ if(wakeBusy||(wakeRef&&!wakeRef.released))return;
+ if(!navigator.wakeLock||typeof navigator.wakeLock.request!=='function'){
+  showAwake('warn','浏览器不支持屏幕常亮','请在系统设置中延长自动锁定时间','');return
+ }
+ const epoch=++wakeEpoch;
+ wakeBusy=true;
+ showAwake('wait','正在申请屏幕常亮','仅在前台连接时生效','取消');
+ try{
+  const ref=await navigator.wakeLock.request('screen');
+  if(epoch!==wakeEpoch||!connected||!keepLit||document.visibilityState!=='visible'){
+   void giveBack(ref);return
+  }
+  if(ref.released){warnAwake();return}
+  wakeRef=ref;
+  ref.addEventListener('release',()=>{
+   if(wakeRef!==ref||epoch!==wakeEpoch)return;
+   wakeRef=null;
+   if(connected&&keepLit&&document.visibilityState==='visible')warnAwake();
+  },{once:true});
+  showAwake('on','已开启屏幕常亮','轻声在前台时生效，耗电会增加','关闭');
+ }catch{
+  if(epoch===wakeEpoch&&connected&&keepLit)warnAwake();
+ }finally{if(epoch===wakeEpoch)wakeBusy=false}
+}
+$('wakeButton').onclick=()=>{
+ if(!connected)return;
+ if(wakeRef||wakeBusy){
+  keepLit=false;clearAwake();
+ }else keepLit=true;
+ void requestAwake();
+};
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible')void requestAwake();
+ else clearAwake();
+});
 function intro(h,p,label='',fn=null,code=''){
  $('intro').hidden=false;$('workspace').hidden=true;
  say('heading',h);say('summary',p);say('code',code);$('code').hidden=!code;
@@ -105,7 +181,7 @@ function clearRows(){
 }
 $('clear').onclick=clearRows;
 function terminate(reason,canRetry=false){
- session++;dropPermission();clearTimeout(handshake);connected=false;closeMic();
+ session++;dropPermission();clearTimeout(handshake);connected=false;clearAwake();closeMic();
  const old=active;active=null;streamWriter=null;
  if(old){try{old.close()}catch{}}
  for(const id of pending.keys())finish(id,'连接中断，未重发',true);
@@ -196,7 +272,7 @@ function onMessage(m){
   intro('请在电脑上确认','核对两端数字，一致后在电脑上点“确认连接”。\n请在 60 秒内完成。','',null,m.code);
  }else if(m.type==='ready'&&!qrData){
   connected=true;proto=m.protocol||2;seq=0;
-  document.querySelector('[data-mode="test"]').textContent=proto>=4?'八组对照':'四组对照';say('status','电脑已连接');$('status').className='on';promptMic();
+  document.querySelector('[data-mode="test"]').textContent=proto>=4?'八组对照':'四组对照';say('status','电脑已连接');$('status').className='on';promptMic();void requestAwake();
  }else if(connected&&['failed','text'].includes(m.type)&&pending.has(m.id)){
   const text=m.type==='text'?m.text:'';
   finish(m.id,text||(m.type==='failed'?'电脑识别失败，请重说':'没有听清，请重说'),!text);
@@ -419,6 +495,7 @@ function pauseMic(info){
 $('off').onclick=()=>pauseMic('麦克风已关闭，电脑仍然保持连接。');
 async function arm(){
  if(!connected||mic)return;
+ void requestAwake();
  const epoch=++armEpoch;
  intro('正在启用麦克风','请允许访问麦克风。可在页面下方随时关闭。');
  const m={};let blobURL;
