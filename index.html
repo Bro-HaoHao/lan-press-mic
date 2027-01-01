@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3f6fc">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SKco2l7WhIAHBKYUYI29CsoC/DN63Pxf5p0MopEbQYo=' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src https:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>轻声 · 局域网麦克风</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#122443;background:#f3f6fc;--blue:#2655ed;--muted:#5b6d89}
+body{margin:0}main{margin:auto;width:min(100%,580px);height:100vh;height:100dvh;min-height:480px;display:flex;flex-direction:column;padding:calc(20px + env(safe-area-inset-top)) 22px max(18px,env(safe-area-inset-bottom))}
+header,.brand,.meta,.row,.state,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin-bottom:24px}.brand{font-size:21px;font-weight:750;letter-spacing:1px}.brand svg{background:var(--blue);color:white;border-radius:12px;padding:7px}
+button{appearance:none;cursor:pointer;color:var(--blue);background:none;font:inherit;border:0;padding:8px 0;font-size:15px;font-weight:600}
+#status{font-size:14px;font-weight:550;color:var(--muted)}#status:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:2px}
+#status.on{color:#007661}
+#intro{margin:auto 0;text-align:center;padding:18px 0 35px}
+#disc{width:116px;height:116px;border-radius:50%;background:#e3ebff;color:var(--blue);display:grid;place-items:center;margin:0 auto 33px;box-shadow:0 0 0 13px #edf2ff}
+h1{font-size:27px;font-weight:700;margin:0 0 14px;letter-spacing:-.5px}
+p{margin:0 auto 26px;max-width:355px;color:var(--muted);line-height:1.7;font-size:16px;white-space:pre-line}
+#code{color:var(--blue);font-size:40px;font-weight:720;letter-spacing:5px;margin-bottom:20px;font-variant-numeric:tabular-nums}
+#action{font-size:17px;border-radius:18px;padding:17px 24px;width:min(100%,340px);background:var(--blue);color:white;box-shadow:0 8px 25px #2047c72b}
+#workspace{flex:1;display:flex;flex-direction:column;min-height:0}
+[hidden]{display:none!important}.meta{margin:0 2px 12px;height:34px}h2{font-size:20px;letter-spacing:-.5px;margin:0}#clear{font-weight:500}
+#feed{flex:1;min-height:0;overflow:auto;background:white;border:1px solid #dfe6f4;box-shadow:0 4px 15px #1a3d8704;border-radius:24px;overscroll-behavior:contain;padding:0 19px}
+#empty{height:100%;min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--muted);font-size:15px}
+#empty svg{color:#90a8d6}
+.row{padding:15px 0;gap:11px;align-items:baseline;border-bottom:1px solid #edf0f6}.row:last-child{border:none}
+.row b,.row time{font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.row span{font-size:18px;flex:1;line-height:1.55;overflow-wrap:anywhere}.row.wait span{color:#2655ed;font-size:16px}.row.fail span{color:#a04130;font-size:16px}
+#controls{text-align:center;padding:16px 0 8px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#tip{font-size:16px;min-height:25px;font-weight:550;line-height:25px;margin-bottom:4px;color:var(--muted)}
+#bars{display:flex;align-items:center;justify-content:center;gap:4px;height:37px;margin:0 auto 8px}
+#bars i{width:4px;height:5px;border-radius:4px;background:#adc1ed;transition:height .06s}
+#hold{touch-action:none;width:100%;height:clamp(92px,15dvh,144px);border-radius:30px;background:var(--blue);color:white;display:flex;align-items:center;justify-content:center;gap:13px;font-size:23px;letter-spacing:1px;font-weight:650;box-shadow:0 8px 19px #1a4bee24;transition:background-color .15s}
+#hold:disabled{opacity:.65}#controls.record #hold{background:#103cbf;box-shadow:0 0 0 5px #d4dffd}
+#controls.record #bars i{background:var(--blue)}#controls.record #tip{color:var(--blue)}
+#controls.cancel #hold{background:#c83c42;box-shadow:0 0 0 5px #ffdbdc}
+#controls.cancel #bars i{background:#d35457}#controls.cancel #tip{color:#b62d35}
+.state{margin:11px 3px 0;font-size:14px;color:#465979}.state button{font-weight:500}
+footer{font-size:13px;color:var(--muted);justify-content:center;min-height:33px}footer button{font-size:14px;color:#536685;font-weight:500}footer:has(button:not([hidden])){justify-content:space-between}
+@media(max-height:670px){main{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}header{margin-bottom:8px}.meta{margin:0 0 6px}#controls{padding:6px 0 0}#bars{height:28px;margin-bottom:5px}.state{margin-top:2px}#disc{width:90px;height:90px;margin-bottom:20px}#intro{padding:0}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg width="37" height="37" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M4 12v5m5-10v14m5-18v22m5-17v12m5-9v6"/></svg>轻声</div><span id="status">未连接</span></header>
+<section id="intro" aria-live="polite">
+<div id="disc"><svg viewBox="0 0 64 64" height="60" width="60" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.5"><rect x="6" y="10" width="52" height="36" rx="6"/><path d="M32 47v7m-11 0h22M18 26v5m7-10v14m7-19v24m7-18v12m7-9v6"/></svg></div>
+<h1 id="heading">用相机扫描电脑上的二维码</h1>
+<div id="code" hidden></div>
+<p id="summary">在电脑上打开轻声接收端，手机连接同一局域网，再用 Safari 打开扫码链接。</p>
+<button id="action" hidden></button>
+</section>
+<section id="workspace" hidden>
+<div class="meta"><h2>识别记录</h2><button id="clear">清空</button></div>
+<div id="feed" role="log" aria-live="polite"><div id="empty"><svg width="52" height="38" viewBox="0 0 52 38" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4"><path d="M3 17v4m8-9v14m8-19v24m8-28v32m8-26v20m8-16v12m7-7v3"/></svg>说一句话，文字会出现在这里</div></div>
+<div id="controls">
+<div id="tip" role="status">松开发送，上滑取消</div><div id="bars" aria-hidden="true"></div>
+<button id="hold"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 14a10 10 0 0 0 20 0M16 24v5m-4 0h8"/></svg><span id="label">按住说话</span></button>
+<div class="state"><span id="mic">麦克风已开启</span><button id="off">关闭麦克风</button></div>
+</div>
+</section>
+<footer><span>电脑本地识别 · 不保存音频</span><button id="leave" hidden>断开连接</button></footer>
+</main>
+<script>
+'use strict';
+
+const $=id=>document.getElementById(id),say=(id,t)=>$(id).textContent=t;
+const pending=new Map(),hold=$('hold'),feed=$('feed');
+const MAX=10000, LIMIT=5;
+let active=null, connected=false,seq=0,handshake=null,session=0,qrData=null,streamWriter;
+let mic=null,armEpoch=0,hand=null,idleTimer,tipTimer,flushes=0;
+for(let i=0;i<29;i++)$('bars').append(document.createElement('i'));
+const bars=Array.from($('bars').children);
+function intro(h,p,label='',fn=null,code=''){
+ $('intro').hidden=false;$('workspace').hidden=true;
+ say('heading',h);say('summary',p);say('code',code);$('code').hidden=!code;
+ $('action').hidden=!label;$('action').onclick=fn;say('action',label);
+}
+function message(t){
+ clearTimeout(tipTimer);say('tip',t);
+ tipTimer=setTimeout(()=>{if(!hand)say('tip','松开发送，上滑取消')},2200);
+}
+function refresh(){
+ $('empty').hidden=feed.children.length>1;
+ $('clear').disabled=!$('empty').hidden;
+ hold.disabled=!mic || !connected || (!hand&&pending.size+flushes>=LIMIT);
+}
+function finish(id,text,isErr){
+ const job=pending.get(id);if(!job)return;
+ clearTimeout(job.timer);pending.delete(id);
+ job.row.className=isErr?'row fail':'row';job.row.querySelector('span').textContent=text;
+ feed.scrollTop=feed.scrollHeight;refresh();
+}
+function clearRows(){
+ for(const row of feed.querySelectorAll('.row:not(.wait)'))row.remove();
+ refresh();
+}
+$('clear').onclick=clearRows;
+function terminate(reason,canRetry=false){
+ session++;clearTimeout(handshake);connected=false;closeMic();
+ const old=active;active=null;streamWriter=null;
+ if(old){try{old.close()}catch{}}
+ for(const id of pending.keys())finish(id,'连接中断，未重发',true);
+ clearRows();$('leave').hidden=true;
+ say('status','未连接');$('status').className='';
+ const retry=canRetry&&qrData;
+ intro('连接已结束',reason,retry?'重新连接':'',retry?connect:null);
+}
+$('leave').onclick=()=>terminate('麦克风已关闭。再次连接请扫描电脑上的新二维码。');
+function write(body){
+ const buf=new Uint8Array(4+body.byteLength);
+ new DataView(buf.buffer).setUint32(0,body.byteLength);
+ buf.set(body,4);return streamWriter.write(buf);
+}
+function send(pcm){
+ if(!connected||pending.size>=LIMIT){message('电脑忙，请稍后重试');return}
+ const id=++seq,epoch=session;
+ const buf=new Uint8Array(4+pcm.byteLength);new DataView(buf.buffer).setUint32(0,id);buf.set(pcm,4);
+ let row=document.createElement('div');row.className='row wait';row.innerHTML='<b></b><span>识别中…</span><time></time>';
+ row.firstChild.textContent=String(id).padStart(2,'0');
+ row.lastChild.textContent=(pcm.length/32000).toFixed(1)+' 秒';
+ feed.append(row);
+ if(feed.children.length>31)feed.querySelector('.row:not(.wait)')?.remove();
+ const timer=setTimeout(()=>{if(session===epoch)terminate('电脑识别超时，语音未重发。请重新扫码。')},35000);
+ pending.set(id,{row,timer});refresh();feed.scrollTop=feed.scrollHeight;
+ write(buf).catch(()=>{if(session===epoch)terminate('发送失败。请检查电脑接收端并重新扫码。')});
+}
+function onMessage(m){
+ if(m.type==='verify'&&/^\d{6}$/.test(m.code)){
+  clearTimeout(handshake);qrData=null;say('status','等待确认');
+  intro('请在电脑上确认','核对两端数字，一致后在电脑上点“确认连接”。\n请在 60 秒内完成。','',null,m.code);
+ }else if(m.type==='ready'&&!qrData){
+  connected=true;seq=0;say('status','电脑已连接');$('status').className='on';
+  promptMic();
+ }else if(connected&&pending.has(m.id)){
+  const text=m.type==='text'?m.text:'';
+  finish(m.id,text||(m.type==='failed'?'电脑识别失败，请重说':'没有听清，请重说'),!text);
+ }
+}
+function options(){
+ const fields=location.hash.slice(1).split('~');
+ if(location.hash)history.replaceState(null,'',location.pathname);
+ if(fields.length!==3)return;
+ const [target,pin,token]=fields;
+ const a=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):([1-9]\d{0,4})$/.exec(target);
+ if(!a||a.slice(1,5).some(x=>Number(x)>255||String(Number(x))!==x)||+a[5]>65535)return;
+ const local=+a[1]===10||(+a[1]===192&&+a[2]===168)||(+a[1]===172&&+a[2]>=16&&+a[2]<=31);
+ if(!local&&!(location.hostname==='127.0.0.1'&&target.startsWith('127.0.0.1:')))return;
+ if(!/^[\w-]{43}$/.test(pin)||!/^[\w-]{32}$/.test(token))return;
+ const bytes=Uint8Array.from(atob(pin.replace(/-/g,'+').replace(/_/g,'/')+'='),v=>v.charCodeAt(0));
+ return {target,hash:bytes.buffer,token};
+}
+const connectError='请检查同一局域网、本地网络权限和电脑防火墙。如果二维码已刷新，请重新扫码。';
+async function connect(){
+ if(!qrData||active)return;
+ if(!window.isSecureContext||!window.WebTransport||!navigator.mediaDevices?.getUserMedia||!window.AudioContext){
+  intro('当前浏览器不支持','请使用支持 WebTransport 的 Safari 打开（建议 iOS 26.4 或更新版本）。');return
+ }
+ const epoch=++session;
+ say('status','连接中');$('leave').hidden=false;
+ intro('正在连接电脑','如果系统询问，请允许访问本地网络。');
+ handshake=setTimeout(()=>{if(epoch===session)terminate(connectError,true)},18000);
+ try{
+  const {target,hash,token}=qrData;
+  const t=active=new WebTransport('https://'+target+'/voice',{serverCertificateHashes:[{algorithm:'sha-256',value:hash}]});
+  const end=()=>{if(session===epoch)terminate(qrData?connectError:'请回到电脑端，扫描新的二维码。',!!qrData)};
+  t.closed.then(end,end);
+  await t.ready;if(epoch!==session)return;
+  const duplex=await t.createBidirectionalStream();if(epoch!==session)return;
+  streamWriter=duplex.writable.getWriter();
+  await write(new TextEncoder().encode(token));
+  const reader=duplex.readable.getReader(),decoder=new TextDecoder();
+  let data='';
+  while(epoch===session){
+   const part=await reader.read();if(epoch!==session)return;if(part.done)break;
+   data+=decoder.decode(part.value,{stream:true});if(data.length>64000)throw Error();
+   let cut;
+   while((cut=data.indexOf('\n'))>=0){onMessage(JSON.parse(data.slice(0,cut)));data=data.slice(cut+1)}
+  }
+  end();
+ }catch{if(epoch===session)terminate(qrData?connectError:'连接中断，请重新扫码。',!!qrData)}
+}
+const processor="\nclass HoldRecorder extends AudioWorkletProcessor {\n constructor(){\n  super();this.run=false;\n  this.port.onmessage=e=>{\n   if(e.data==='start'){\n    this.buf=new Float32Array(Math.ceil(sampleRate*10.1));this.size=0;this.run=true;\n    this.level=0;this.frames=0;\n   }else if(this.run){\n    this.run=false;\n    if(e.data==='send'){\n     const data=this.buf.slice(0,this.size);\n     this.port.postMessage({data},[data.buffer]);\n    }\n    this.buf=null;\n   }\n  };\n }\n process(inputs){\n  const channel=inputs[0]?.[0];\n  if(channel&&this.run){\n   const n=Math.min(this.buf.length-this.size,channel.length);\n   this.buf.set(channel.subarray(0,n),this.size);this.size+=n;\n   for(let i=0;i<n;i++)this.level=Math.max(this.level,Math.abs(channel[i]));\n   this.frames+=n;\n   if(this.frames>=sampleRate/25){\n    this.port.postMessage({level:this.level});this.frames=0;this.level=0;\n   }\n  }\n  return true;\n }\n}\nregisterProcessor('hold-recorder',HoldRecorder);\n";
+
+function convert(input,rate){
+ const scale=rate/16000,n=Math.floor(input.length/scale);
+ if(n<4000||n>160000)return null;
+ const b=new Uint8Array(2*n),dv=new DataView(b.buffer);
+ let peak=0;
+ for(let i=0;i<n;i++){
+  const start=i*scale,stop=(i+1)*scale;
+  let sum=0;
+  for(let j=Math.floor(start);j<Math.ceil(stop)&&j<input.length;j++)
+   sum+=input[j]*(Math.min(j+1,stop)-Math.max(j,start));
+  const sample=Math.max(-1,Math.min(1,sum/scale));peak=Math.max(peak,Math.abs(sample));
+  dv.setInt16(i*2,Math.round(sample*(sample<0?32768:32767)),true);
+ }
+ input.fill(0);
+ return peak<0.002?null:b;
+}
+function promptMic(info='开启后可连续发令。只在按住时录音，松手才发送。上滑取消的语音不会发给电脑。'){
+ intro('启用手机麦克风',info,'启用麦克风',arm);
+}
+function tick(){
+ clearTimeout(idleTimer);
+ idleTimer=setTimeout(()=>pauseMic('已闲置 3 分钟，麦克风自动关闭。'),180000);
+}
+function dispose(m){
+ if(!m)return;
+ m.stream?.getTracks().forEach(track=>track.stop());
+ m.source?.disconnect();m.node?.disconnect();m.node?.port.close();
+ m.ctx?.close().catch(()=>{});
+}
+function closeMic(){
+ armEpoch++;clearTimeout(idleTimer);clearTimeout(tipTimer);
+ const old=mic;
+ if(hand)release(false);
+ mic=null;flushes=0;dispose(old);refresh();
+}
+function pauseMic(info){
+ closeMic();if(connected)promptMic(info);
+}
+$('off').onclick=()=>pauseMic('麦克风已关闭，电脑仍然保持连接。');
+async function arm(){
+ if(!connected||mic)return;
+ const epoch=++armEpoch;
+ intro('正在启用麦克风','请允许访问麦克风。可在页面下方随时关闭。');
+ const m={};let blobURL;
+ try{
+  m.ctx=new AudioContext({latencyHint:'interactive'});
+  const resume=m.ctx.resume();resume.catch(()=>{});
+  m.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+  if(epoch!==armEpoch){dispose(m);return}
+  await resume;
+  blobURL=URL.createObjectURL(new Blob([processor],{type:'text/javascript'}));
+  await m.ctx.audioWorklet.addModule(blobURL);
+  if(epoch!==armEpoch||document.hidden){dispose(m);if(epoch===armEpoch)promptMic();return}
+  m.node=new AudioWorkletNode(m.ctx,'hold-recorder',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
+  m.source=m.ctx.createMediaStreamSource(m.stream);
+  m.node.port.onmessage=event=>{
+   if(m!==mic)return;
+   if(event.data.data){
+    flushes=Math.max(0,flushes-1);
+    const pcm=convert(event.data.data,m.ctx.sampleRate);
+    if(pcm)send(pcm);else message('声音太轻或时长不合适，请重说');
+    refresh();
+   }else if(hand&&!hand.cancel){
+    const amp=Math.min(1,Math.sqrt(event.data.level)*1.7);
+    for(let k=0;k<bars.length-1;k++)bars[k].style.height=bars[k+1].style.height||'5px';
+    bars.at(-1).style.height=(5+amp*24)+'px';
+   }
+  };
+  m.source.connect(m.node);m.node.connect(m.ctx.destination);
+  const lost=()=>{if(mic===m)pauseMic('麦克风已中断，未发送按住中的语音。')};
+  m.node.onprocessorerror=lost;
+  m.ctx.onstatechange=()=>{if(m.ctx.state!=='running')lost()};
+  const track=m.stream.getAudioTracks()[0];
+  track.onended=track.onmute=lost;
+  if(track.readyState!=='live'||m.ctx.state!=='running')throw Error();
+  mic=m;$('intro').hidden=true;$('workspace').hidden=false;
+  say('tip','松开发送，上滑取消');refresh();tick();feed.scrollTop=feed.scrollHeight;
+ }catch(err){
+  dispose(m);
+  if(epoch===armEpoch)promptMic(err.name==='NotAllowedError'?'请在 Safari 的网站设置中允许麦克风，再试一次。':'麦克风启动失败，请检查占用情况，使用新版 Safari 重试。');
+ }finally{if(blobURL)URL.revokeObjectURL(blobURL)}
+}
+function swipe(y){
+ if(hand&&!hand.cancel&&hand.y-y>=48){
+  hand.cancel=true;mic.node.port.postMessage('discard');say('mic','录音已取消');
+  $('controls').className='cancel';say('label','松开取消');say('tip','已上滑，这句不会发送');
+ }
+}
+function release(ok){
+ if(!hand)return;
+ const h=hand;hand=null;clearInterval(h.timer);
+ const elapsed=performance.now()-h.at;
+ const submit=ok&&!h.cancel&&elapsed>=250&&elapsed<MAX;
+ if(submit)flushes++;
+ mic.node.port.postMessage(submit?'send':'discard');
+ if(hold.hasPointerCapture(h.id))hold.releasePointerCapture(h.id);
+ $('controls').className='';say('label','按住说话');say('mic','麦克风已开启');
+ bars.forEach(b=>b.style.height='5px');
+ if(!submit)message(elapsed>=MAX?'超过 10 秒，已取消':ok&&!h.cancel?'时间太短，请重说':'已取消，未发送');
+ else say('tip','松开发送，上滑取消');
+ refresh();tick();
+}
+hold.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||hand||!mic||hold.disabled)return;
+ e.preventDefault();
+ if(mic.ctx.state!=='running'){pauseMic('麦克风已暂停，请重新开启。');return}
+ try{hold.setPointerCapture(e.pointerId)}catch{return}
+ tick();clearTimeout(tipTimer);
+ hand={id:e.pointerId,y:e.clientY,at:performance.now(),cancel:false};
+ mic.node.port.postMessage('start');
+ $('controls').className='record';say('label','松开发送');say('tip','正在录音，上滑取消');say('mic','0.0 / 10 秒');
+ hand.timer=setInterval(()=>{
+  const t=performance.now()-hand.at;
+  if(!hand.cancel)say('mic',(t/1000).toFixed(1)+' / 10 秒');
+  if(t>=MAX)release(false);
+ },70);
+};
+hold.onpointermove=e=>{if(hand?.id===e.pointerId)swipe(e.clientY)};
+hold.onpointerup=e=>{if(hand?.id===e.pointerId){swipe(e.clientY);release(true)}};
+hold.onpointercancel=hold.onlostpointercapture=e=>{if(hand?.id===e.pointerId)release(false)};
+hold.oncontextmenu=e=>e.preventDefault();
+window.addEventListener('blur',()=>{if(hand)release(false)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&connected)pauseMic('已离开页面，麦克风已关闭。')});
+window.addEventListener('pagehide',()=>terminate('页面已关闭，请重新扫码。'));
+function openInvite(){
+ const next=options();
+ if(!next)return;
+ if(active)terminate('已切换配对。');
+ qrData=next;connect();
+}
+window.addEventListener('hashchange',openInvite);
+openInvite();
+</script>
+</body>
+</html>
